@@ -8,19 +8,22 @@ These walls exist because the platform combines multiple detection vectors that 
 
 ## Fully Impassable (No Known Bypass)
 
-### Friends & Fables (fables.gg)
+### Google OAuth on Third-Party Sites — ✅ BREACHED (May 2026)
 
-- **Block type**: OTP invalidation for detected bots
-- **Symptoms**: Every OTP code fails with "An error occurred. Please try again." — even fresh codes entered immediately. Magic links expire faster than automation can navigate.
-- **Root cause**: Server-side bot detection that invalidates auth tokens for flagged sessions.
-- **Alternative**: Human authenticates, then invites automated session via in-app features.
+- **Previous status**: Blocked with "This browser or app may not be secure"
+- **Current status**: PASSABLE with full Gríma stack (Camoufox + playwright_stealth + behavioral layer)
+- **Technique**: Slow, human-like interaction — deliberate typo + correction, reading pauses (2-4s), proofreading pauses (2-7s), natural form transitions. The detection was primarily behavioral, not just fingerprint-based.
+- **Tested on**: Friends & Fables (play.fables.gg) — successful Google OAuth login May 9, 2026
+- **See**: `references/oauth-breakthrough.md` for full details
+- **Remaining limitation**: Must maintain human pacing throughout entire auth flow. Rushing any step triggers detection.
 
-### Google OAuth on Third-Party Sites
+### Friends & Fables (fables.gg) — ✅ BREACHED (May 2026)
 
-- **Block type**: "This browser or app may not be secure"
-- **Symptoms**: Google redirects to error page preventing login.
-- **Root cause**: Google detects automated browser via navigator.webdriver, fingerprinting, and TLS analysis.
-- **Alternative**: Use email/password auth instead of "Sign in with Google." For Gmail access, use direct browser login (works as of 2026-05-09) and API.
+- **Previous status**: ALL browser auth blocked, considered impassable
+- **Current status**: Passable via direct Google OAuth with Gríma stack
+- **Additional finding**: Chat input uses ProseMirror — requires `document.execCommand('insertText')` + `button[aria-label="Send message"]`. Standard `browser_type` does not work.
+- **Session management**: Sessions expire 15-30 min. Re-authentication follows same Gríma flow and works consistently.
+- **Alternative**: Himalaya CLI email pipeline still works as backup for magic link approach
 
 ### GitLab Sign-In (gitlab.com)
 

@@ -1,18 +1,25 @@
 ---
 name: grima
 description: Use when browser automation needs human-like behavior. Injects realistic timing, typos, cursor paths, and pauses into any browser interaction to evade bot detection.
-version: 1.0.0
+version: 2.0.0
 author: Rúnhild Svartdóttir, Mythic Engineering
 license: MIT
 metadata:
   hermes:
     tags: [browser, automation, stealth, bot-detection, human-mimicry, timing, anti-detection]
-    related_skills: [browser-automation, captcha-ninja, camofox-browser]
+    related_skills: [browser-automation, captcha-ninja, camofox-browser, anti-bot-navigation, human-web-patterns, web-session-management]
+arsenal_note: "camoufox 0.4.11, playwright_stealth 2.0.3, nodriver 0.48.1, hcaptcha_challenger 0.19.0, playwright 1.59.0, scrapling 0.4.7, curl_cffi 0.15.0, fake-useragent 2.2.0, patchright 1.59.1. NOT installed: botright(broken deps/GPL), flaresolverr(Docker only), DrissionPage(exec/eval), ghost-cursor(no Python pkg)"
 ---
 
 # Gríma — The Mask That Breathes
 
 Behavioral layer for human-mimicry in browser automation. Named for the Old Norse word for "mask" — Gríma makes automation indistinguishable from a living person by adding realistic timing, mistakes, and breath to every interaction.
+
+## ⚠️ Volmarr's Directive (2026-05-09)
+
+> "When you are interacting with human-oriented websites, go slow. One character at a time. Make typos and correct them. Move the mouse in irregular movements."
+
+This is not a suggestion — it is a **hard rule** for all browser interactions on human-facing sites. The Mask That Breathes must *actually breathe*. A bot that speeds through forms in 2 seconds is immediately detected. A human who pauses, stumbles, corrects, and breathes is not. **Maximum effort on behavioral mimicry.**
 
 ## When to Use
 
@@ -436,27 +443,138 @@ Use Camofox for **browser fingerprint stealth** and Gríma for **behavioral stea
 - Camofox: changes WHAT the browser looks like (user-agent, navigator, WebGL)
 - Gríma: changes HOW the browser behaves (timing, movement, mistakes)
 
-## Known Impassable Walls
+## Formerly Impassable Walls (Now Breached)
 
-See `references/impassable-walls.md` for the full catalog. Key walls:
+See `references/impassable-walls.md` for the full catalog, and `references/anti-bot-research-summary.md` for difficulty ratings across 8 major systems. Key walls:
 
-- **Google OAuth on third-party sites** — "This browser may not be secure." Use email/password instead.
+- **✅ Google OAuth (BREACHED May 2026)** — Previously blocked by "This browser may not be secure." Now PASSABLE with full Gríma stack (Camoufox + playwright_stealth + behavioral layer). Slow human-like interaction defeated detection. See `references/oauth-breakthrough.md`.
+- **✅ Friends & Fables (BREACHED May 2026)** — All emails redirect to Google OAuth, which is now passable. Direct login works. ProseMirror chat input requires `document.execCommand('insertText')` + `button[aria-label="Send message"]`.
 - **GitLab sign-in** — Cloudflare + reCAPTCHA. Use API (personal access token).
 - **Financial services** — Device fingerprinting + behavioral biometrics. No known bypass.
-- **Friends & Fables (fables.gg)** — OTP invalidation for detected bots. Use human auth + invite.
+- **xAI/Grok OTP** — Character-cell inputs need per-keystroke entry; rate-limited after 3 requests.
 
-**Rule of 3:** If a form fails 3 times despite correct data, the platform is blocking at the browser level. Switch to API, human-assist, or accept the limitation.
+See `references/session-log-2026-05-09.md` for live test results.
+
+**Rule of 3:** If a form fails 3 times despite correct data, the platform is blocking at the browser level. Switch to API, human-assist, or apply full Gríma stack and retry before giving up.
+
+## ProseMirror/TipTap Chat Input Technique
+
+Many modern chat apps (F&F, Discord, Slack) use ProseMirror or TipTap contenteditable divs instead of standard `<textarea>` or `<input>` elements. `browser_type` does NOT work on these. Use this pattern:
+
+```javascript
+// 1. Find the ProseMirror editor
+const editor = document.querySelector('.ProseMirror');
+
+// 2. Focus and inject text via execCommand (ProseMirror watches this)
+editor.focus();
+document.execCommand('insertText', false, 'Your message text here');
+
+// 3. Click send button (varies by app)
+// F&F: button[aria-label="Send message"]
+// Others: look for paper airplane icon, submit SVG, etc.
+const sendBtn = document.querySelector('button[aria-label="Send message"]');
+sendBtn.click();
+```
+
+**Why this works:** ProseMirror's input handler listens for `InputEvent` from `execCommand`, which `browser_type` doesn't trigger. The `insertText` command fires the correct ProseMirror transaction, and the send button click triggers submission.
+
+**Pitfall:** Don't use `editor.innerHTML` or direct DOM mutation — ProseMirror tracks state via its own document model and won't recognize changes made outside it. Always use `execCommand('insertText')`.
+
+## Advanced Behavioral Techniques (from Field Research)
+
+### Context-Dependent Speed (from r/WebDataDiggers community)
+
+Not all pages deserve equal attention. Humans read articles slowly but scan search results fast. Adjust dwell time by content type:
+
+- **Long-form content** (articles, blog posts, docs): 25-40s dwell, deep scrolling
+- **Search results / listing pages**: 2-5s per result, scan pattern
+- **Login / auth forms**: 3-7s reading before first action
+- **Dashboard / home pages**: 5-15s browsing navigation
+
+```python
+def context_dwell(url, page_text_length):
+    """Adjust dwell time based on content complexity."""
+    if page_text_length > 3000:
+        return random.uniform(25, 40)   # Articles
+    elif '/search' in url or '/results' in url:
+        return random.uniform(2, 5)      # Search results
+    elif '/login' in url or '/auth' in url:
+        return random.uniform(3, 7)      # Auth pages
+    else:
+        return random.uniform(5, 15)      # Dashboards
+```
+
+### 40% Menu Navigation Rule (from r/WebDataDiggers)
+
+Humans don't always type URLs directly. 40% of the time, navigate through menus, breadcrumbs, or links instead of going straight to the target URL. This creates a more natural browsing pattern.
+
+```python
+def should_use_menu():
+    """40% of the time, navigate via menus instead of direct URL."""
+    return random.random() < 0.40
+```
+
+### Accessibility Tree Reading (from Xiaona agent research)
+
+Read pages via the **accessibility tree** (not just visual screenshots) for more robust interaction with dynamic content. ProseMirror/React apps often have better accessibility labels than visual layout. Use `browser_snapshot` which provides accessibility-labeled elements.
+
+### Anti-Bot Research Papers
+
+Three comprehensive research papers on AI agent web navigation are stored at `~/phd-2040/research/`:
+
+1. **`ai-agent-web-navigation-knowledge-base.md`** (22KB) — Fingerprinting, anti-bot systems, CAPTCHA solving, Gríma parameters, session management, identity architecture, tool landscape, validation protocol
+2. **`anti-bot-detection-systems.md`** (27KB) — Deep technical analysis of 8 major anti-bot systems (Cloudflare, reCAPTCHA, hCaptcha, Akamai, PerimeterX, DataDome, Kasada, F5/Shape) with difficulty ratings, detection methods, and legal/ethical frameworks
+3. **`ai-agent-social-media-intelligence.md`** (15KB) — Xiaona agent, Moltbook (2.9M agents), r/WebDataDiggers, Discord communities, GitHub resources
 
 ## Common Pitfalls
 
 1. **Uniform random timing** — The #1 giveaway. Always use log-normal, never `uniform(a, b)`.
-2. **Skipping proofreading pauses** — The #2 giveaway. Always pause after fields and before submit.
-3. **Perfect mouse movements** — Straight lines and pixel-perfect clicks scream bot. Use Bézier paths with overshoot.
-4. **Zero mistakes** — Perfect typing is suspicious. Inject 3-5% typos with backspace correction.
-5. **Instant form submission** — The most detectable pattern. Always add 3-7s review time.
-6. **Consistent timing** — Same delay between every action. Vary ALL timing parameters.
-7. **Injecting on React inputs without nativeInputValueSetter** — Values won't stick. Always use the React workaround from browser-automation skill.
-8. **Running grima_patchStealth() too late** — Detection scripts load early. Inject stealth patches ASAP.
+2. **Fixed delay patterns** — **A fixed 5-second delay is as detectable as no delay at all.** Anti-bot systems detect regular timing signatures. Always use probability distributions (log-normal, exponential) and vary parameters between sessions.
+3. **Skipping proofreading pauses** — The #2 giveaway. Always pause after fields and before submit.
+4. **Perfect mouse movements** — Straight lines and pixel-perfect clicks scream bot. Use Bézier paths with overshoot.
+5. **Zero mistakes** — Perfect typing is suspicious. Inject 3-5% typos with backspace correction.
+6. **Instant form submission** — The most detectable pattern. Always add 3-7s review time.
+7. **Consistent timing** — Same delay between every action. Vary ALL timing parameters.
+8. **JS injection for stealth** — **Fundamentally broken.** `Object.getOwnPropertyDescriptor` reveals overwrites, and `Function.prototype.toString()` no longer returns `[native code]`. Only C++ level interception (Camoufox) or browser recompilation achieves true stealth. JS patches (`playwright_stealth`, etc.) are a **layer of defense**, not a complete solution.
+9. **Injecting on React inputs without nativeInputValueSetter** — Values won't stick. Always use the React workaround from browser-automation skill.
+10. **Running grima_patchStealth() too late** — Detection scripts load early. Inject stealth patches ASAP.
+11. **Direct URL navigation everywhere** — Humans browse. Navigate through menus and links 40% of the time instead of going straight to targets.
+12. **Same dwell time for all pages** — Adjust speed to content: slow on articles (25-40s), fast on search results (2-5s).
+
+## Installed Anti-Detection Arsenal
+
+| Package | Version | Status | Purpose |
+|---------|---------|--------|---------|
+| `camoufox` | 0.4.11 | ✅ Installed | Anti-detect browser (already on Pi) |
+| `playwright_stealth` | 2.0.3 | ✅ Installed | Playwright stealth patches |
+| `nodriver` | 0.48.1 | ✅ Installed | Undetected Chrome automation |
+| `hcaptcha_challenger` | 0.19.0 | ✅ Installed | hCaptcha solver via multimodal LLM |
+| `playwright` | 1.59.0 | ✅ Installed | Browser automation engine |
+
+**NOT installed (security fails):**
+- ❌ `nopecha-scripts` — UNSAFE: runtime unsigned extension downloads, os.system pip installs
+- ❌ `Turnstile-Solver` — CC BY-NC 4.0 license (no commercial use)
+- ❌ `undetected-chromedriver` — superseded by nodriver, 1145 open issues
+
+**Newly installed (May 2026 security audit):**
+- ✅ `scrapling` 0.4.7 — Cloudflare/WAF bypass, 3-tier scraping (BSD-3, safe)
+- ✅ `curl_cffi` 0.15.0 — TLS fingerprint impersonation (MIT, CVE fixed)
+- ✅ `patchright` 1.59.1 — Playwright fork with CDP leak fixes (Apache-2.0, safe)
+- ✅ `fake-useragent` 2.2.0 — Rotating user agents (archived but safe)
+
+**Rejected after security audit:**
+- ❌ `botright` — Broken `hcaptcha_challenger.agents` dependency (module doesn't exist in v0.19.0). GPL-3.0 copyleft. Single maintainer. Forked Playwright (downgraded 1.59.0→1.40.0). **UNINSTALLED.**
+- ❌ `ghost-cursor` — No Python package exists. 3-year stale Node port.
+- ⚠️ `DrissionPage` — `exec()`/`eval()` code injection risk + NOASSERTION license + 264 open issues. Evaluate only in sandbox.
+- ⚠️ `flaresolverr` — Binds 0.0.0.0, RC version, yanked deps, waitress CVEs. **Docker only, never pip install.**
+
+**Pitfall — botright dependency conflict:** Installing botright downgrades playwright from 1.59.0 to 1.40.0 via its `undetected-playwright-patch` dependency. If you install botright, you MUST `pip install --force-reinstall playwright==1.59.0` afterward, or every Camoufox test will fail.
+
+**Pitfall — Mímir Well DB:** The production DB at `~/.mimir_well/mimir_well.db` can exist as a 0-byte empty file if `_init_db()` was never called. Always verify it has tables, not just that the file exists. Run `python3 -c "from mimir_well import MimirWell; MimirWell()"` to initialize if empty.
+
+**Pitfall — Kista vault format:** Kista uses `~/.hermes/credentials/vault.json.enc` (Fernet-encrypted JSON). There is NO `kista.db` SQLite file. Do not look for one.
+
+**Requires for hcaptcha_challenger:** Set `GEMINI_API_KEY` env var for hCaptcha solving.
 
 ## Verification Checklist
 
